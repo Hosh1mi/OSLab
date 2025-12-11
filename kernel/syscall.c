@@ -74,7 +74,7 @@ uint64 sys_user_free_page(uint64 va) {
 }
 
 //
-// kerenl entry point of naive_fork
+// kernel entry point of naive_fork
 //
 ssize_t sys_user_fork() {
   sprint("User call fork.\n");
