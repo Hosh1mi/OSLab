@@ -16,6 +16,8 @@
 
 #include "spike_interface/spike_utils.h"
 
+extern process procs[NPROC];
+
 //
 // implement the SYS_user_print syscall
 //
@@ -96,6 +98,28 @@ ssize_t sys_user_yield() {
   return 0;
 }
 
+ssize_t sys_user_wait(int pid){
+  int found = 0; // whether the child is found
+  for(int i = 0; i < NPROC; i++){
+    if(procs[i].parent == current){
+      if(pid == -1 || procs[i].pid == pid){// either way it matches
+        found = 1;
+        if(procs[i].status == ZOMBIE){
+          procs[i].status = FREE;
+          return procs[i].pid;
+        }
+      }
+    }
+  }
+  if(found){
+    current -> status = BLOCKED;
+    current -> waiting_pid = pid;
+    schedule();
+    return 0;
+  }
+  return -1;
+}
+
 //
 // [a0]: the syscall number; [a1] ... [a7]: arguments to the syscalls.
 // returns the code of success, (e.g., 0 means success, fail for otherwise)
@@ -115,6 +139,8 @@ long do_syscall(long a0, long a1, long a2, long a3, long a4, long a5, long a6, l
       return sys_user_fork();
     case SYS_user_yield:
       return sys_user_yield();
+    case SYS_user_wait:
+      return sys_user_wait(a1);
     default:
       panic("Unknown syscall %ld \n", a0);
   }

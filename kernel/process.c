@@ -164,7 +164,16 @@ int free_process( process* proc ) {
   // but for proxy kernel, it (memory leaking) may NOT be a really serious issue,
   // as it is different from regular OS, which needs to run 7x24.
   proc->status = ZOMBIE;
-
+  current -> status = ZOMBIE;
+  if(current -> parent && current -> parent -> status == BLOCKED){
+    int wpid = current -> parent -> waiting_pid;
+    if(wpid == -1 || wpid == current -> pid){
+      current -> parent -> status = READY;
+      current -> parent -> trapframe -> regs.a0 = current -> pid;
+      insert_to_ready_queue(current -> parent);
+      current -> status = FREE;
+    }
+  }
   return 0;
 }
 
@@ -248,6 +257,21 @@ int do_fork( process* parent)
         child->mapped_info[child->total_mapped_region].npages =
           parent->mapped_info[i].npages;
         child->mapped_info[child->total_mapped_region].seg_type = CODE_SEGMENT;
+        child->total_mapped_region++;
+        break;
+      }
+      case DATA_SEGMENT:{
+        for (int j = 0; j < parent->mapped_info[i].npages; j++)
+        {
+          uint64 addr = parent->mapped_info[i].va + j * PGSIZE;
+          char *page = alloc_page();
+          memcpy(page, (void *)lookup_pa(parent->pagetable, addr), PGSIZE);
+          user_vm_map(child->pagetable, addr, PGSIZE, (uint64)page,
+                      prot_to_type(PROT_WRITE | PROT_READ, 1));
+        }
+        child->mapped_info[child->total_mapped_region].va = parent->mapped_info[i].va;
+        child->mapped_info[child->total_mapped_region].npages = parent->mapped_info[i].npages;
+        child->mapped_info[child->total_mapped_region].seg_type = DATA_SEGMENT;
         child->total_mapped_region++;
         break;
       }
