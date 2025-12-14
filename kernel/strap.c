@@ -9,7 +9,7 @@
 #include "pmm.h"
 #include "vmm.h"
 #include "util/functions.h"
-
+#include "memlayout.h"
 #include "spike_interface/spike_utils.h"
 
 //
@@ -53,15 +53,23 @@ void handle_mtimer_trap() {
 void handle_user_page_fault(uint64 mcause, uint64 sepc, uint64 stval) {
   sprint("handle_page_fault: %lx\n", stval);
   switch (mcause) {
-    case CAUSE_STORE_PAGE_FAULT:
-      // TODO (lab2_3): implement the operations that solve the page fault to
-      // dynamically increase application stack.
-      // hint: first allocate a new physical page, and then, maps the new page to the
-      // virtual address that causes the page fault.
-      // panic( "You need to implement the operations that actually handle the page fault in lab2_3.\n" );
-      map_pages(current -> pagetable, ROUNDDOWN(stval, PGSIZE), PGSIZE, (uint64)alloc_page(), prot_to_type(PROT_READ | PROT_WRITE, 1));
-
+    case CAUSE_STORE_PAGE_FAULT:{
+      uint64 fault_page = ROUNDDOWN(stval, PGSIZE);
+      // ensures the fault addr is somewhere near sp
+      if(fault_page == current->stack_bottom - PGSIZE){
+        // TODO (lab2_3): implement the operations that solve the page fault to
+        // dynamically increase application stack.
+        // hint: first allocate a new physical page, and then, maps the new page to the
+        // virtual address that causes the page fault.
+        // panic( "You need to implement the operations that actually handle the page fault in lab2_3.\n" );
+        map_pages(current -> pagetable, ROUNDDOWN(stval, PGSIZE), PGSIZE, (uint64)alloc_page(), prot_to_type(PROT_READ | PROT_WRITE, 1));
+        current -> stack_bottom = fault_page;
+      }else{
+        sprint("this address is not available!\n");
+        shutdown(-1);
+      }
       break;
+    }
     default:
       sprint("unknown page fault.\n");
       break;

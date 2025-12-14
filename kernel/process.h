@@ -26,6 +26,9 @@ typedef struct process_t {
   pagetable_t pagetable;
   // trapframe storing the context of a (User mode) process.
   trapframe* trapframe;
+  // added @lab2_challenge1
+  // lowest mapped addr of user stack
+  uint64 stack_bottom;
 }process;
 
 // switch to run user app
