@@ -49,3 +49,10 @@ int printu(const char* s, ...) {
 int exit(int code) {
   return do_user_call(SYS_user_exit, code, 0, 0, 0, 0, 0, 0); 
 }
+
+//
+// print_backtrace() supports user/app_print_backtrace.c
+//
+int print_backtrace(int dep){
+  return do_user_call(SYS_user_backtrace, dep, 0, 0, 0, 0, 0, 0);
+}
