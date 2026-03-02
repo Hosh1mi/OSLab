@@ -1,4 +1,4 @@
-/*
+    /*
  * routines that scan and load a (host) Executable and Linkable Format (ELF) file
  * into the (emulated) memory.
  */
@@ -7,6 +7,9 @@
 #include "string.h"
 #include "riscv.h"
 #include "spike_interface/spike_utils.h"
+
+elf_ctx ctx;
+char shstrtab[1024], debug_line[8192];
 
 typedef struct elf_info_t {
   spike_file_t *f;
@@ -104,7 +107,7 @@ void read_uint16(uint16 *out, char **off) {
 * and their code file name index of array "file"
 */
 void make_addr_line(elf_ctx *ctx, char *debug_line, uint64 length) {
-   process *p = ((elf_info *)ctx->info)->p;
+    process *p = ((elf_info *)ctx->info)->p;
     p->debugline = debug_line;
     // directory name char pointer array
     p->dir = (char **)((((uint64)debug_line + length + 7) >> 3) << 3); int dir_ind = 0, dir_base;
@@ -284,4 +287,58 @@ void load_bincode_from_host_elf(process *p) {
   spike_file_close( info.f );
 
   sprint("Application program entry point (virtual address): 0x%lx\n", p->trapframe->epc);
+
+  // Added@lab1_challenge2
+  ctx = elfloader;
+  elf_sect_header shstr;
+  uint64 shoff = ctx.ehdr.shoff;
+  uint16 shnum = ctx.ehdr.shentsize;
+  uint16 shstrndx = ctx.ehdr.shstrndx;
+  elf_fpread(&ctx, &shstr, sizeof(shstr), shoff + shstrndx * sizeof(shstr));
+  elf_fpread(&ctx, shstrtab, shstr.size, shstr.offset);
+
+  for(int i = 0; i < shnum; i++){
+    elf_fpread(&ctx, &shstr, sizeof(shstr), ctx.ehdr.shoff + sizeof(shstr) * i);
+    if (strcmp(shstrtab + shstr.name, ".debug_line") == 0) {
+      elf_fpread(&ctx, debug_line, shstr.size, shstr.offset);
+      make_addr_line(&ctx, debug_line, shstr.size);
+    }
+  }
+}
+
+void debug_print(process *p){
+  uint64 fault_addr = read_csr(mepc);
+  addr_line *best = NULL;
+  uint64 i = 0;
+  for (; i < p->line_ind; i++){
+    if (p->line[i].addr == fault_addr) {
+      best = &p->line[i];
+      break;
+    }
+  }
+  if(!best) return;
+  
+  code_file *cf = &p->file[best->file];
+  char *filename = cf->file;
+  char *dir = p->dir[cf->dir];
+
+  sprint("Runtime error at %s/%s:%d\n", dir, filename, best->line);
+
+  char file_path[128], file_data[8192];
+  strcpy(file_path, dir);
+  int file_path_len = strlen(file_path);
+  file_path[file_path_len] = '/';
+  strcpy(file_path + file_path_len + 1, cf->file);
+
+  spike_file_t* file = spike_file_open(file_path, O_RDONLY, 0);
+  spike_file_read(file, file_data, 8191);
+  
+  char* file_char = file_data;
+  uint64 line_cnt = 1;
+  while (*file_char != '\0') {
+    if (line_cnt == p->line[i].line) sprint("%c", *file_char);
+    if (*file_char == '\n') line_cnt ++;
+    if (line_cnt > p->line[i].line) break;
+    file_char ++;
+  }
 }

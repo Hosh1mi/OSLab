@@ -1,6 +1,7 @@
 #include "kernel/riscv.h"
 #include "kernel/process.h"
 #include "spike_interface/spike_utils.h"
+#include "kernel/elf.h"
 
 static void handle_instruction_access_fault() { panic("Instruction access fault!"); }
 
@@ -34,23 +35,29 @@ void handle_mtrap() {
       handle_timer();
       break;
     case CAUSE_FETCH_ACCESS:
+      debug_print(current);
       handle_instruction_access_fault();
       break;
     case CAUSE_LOAD_ACCESS:
+      debug_print(current);
       handle_load_access_fault();
     case CAUSE_STORE_ACCESS:
+      debug_print(current);
       handle_store_access_fault();
       break;
     case CAUSE_ILLEGAL_INSTRUCTION:
       // TODO (lab1_2): call handle_illegal_instruction to implement illegal instruction
       // interception, and finish lab1_2.
       // panic( "call handle_illegal_instruction to accomplish illegal instruction interception for lab1_2.\n" );
+      debug_print(current);
       handle_illegal_instruction();
       break;
     case CAUSE_MISALIGNED_LOAD:
+      debug_print(current);
       handle_misaligned_load();
       break;
     case CAUSE_MISALIGNED_STORE:
+      debug_print(current);
       handle_misaligned_store();
       break;
 
