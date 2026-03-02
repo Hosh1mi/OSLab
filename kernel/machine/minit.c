@@ -6,6 +6,7 @@
 #include "kernel/riscv.h"
 #include "kernel/config.h"
 #include "spike_interface/spike_utils.h"
+#include "kernel/sync_utils.h"
 
 //
 // global variables are placed in the .data section.
@@ -29,7 +30,7 @@ extern uint64 g_mem_size;
 // struct riscv_regs is define in kernel/riscv.h, and g_itrframe is used to save
 // registers when interrupt hapens in M mode. added @lab1_2
 riscv_regs g_itrframe;
-
+volatile int init_cnt = 0;
 //
 // get the information of HTIF (calling interface) and the emulated memory by
 // parsing the Device Tree Blog (DTB, actually DTS) stored in memory.
@@ -94,13 +95,18 @@ void m_start(uintptr_t hartid, uintptr_t dtb) {
   // init the spike file interface (stdin,stdout,stderr)
   // functions with "spike_" prefix are all defined in codes under spike_interface/,
   // sprint is also defined in spike_interface/spike_utils.c
-  spike_file_init();
-  sprint("In m_start, hartid:%d\n", hartid);
+  // spike_file_init();
+  // sprint("In m_start, hartid:%d\n", hartid);
+  if(hartid == 0) spike_file_init();
+  
 
   // init HTIF (Host-Target InterFace) and memory by using the Device Table Blob (DTB)
   // init_dtb() is defined above.
-  init_dtb(dtb);
+  // init_dtb(dtb);
+  if (hartid == 0) init_dtb(dtb);
 
+  sync_barrier(&init_cnt, NCPU);
+  sprint("In m_start, hartid:%d\n", hartid);
   // save the address of trap frame for interrupt in M mode to "mscratch". added @lab1_2
   write_csr(mscratch, &g_itrframe);
 
@@ -117,6 +123,7 @@ void m_start(uintptr_t hartid, uintptr_t dtb) {
   // enable machine-mode interrupts. added @lab1_3
   write_csr(mstatus, read_csr(mstatus) | MSTATUS_MIE);
 
+  write_tp(hartid);
   // delegate all interrupts and exceptions to supervisor mode.
   // delegate_traps() is defined above.
   delegate_traps();
