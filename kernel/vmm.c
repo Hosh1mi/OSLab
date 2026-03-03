@@ -10,6 +10,11 @@
 #include "util/string.h"
 #include "spike_interface/spike_utils.h"
 #include "util/functions.h"
+#include "process.h"
+
+uint64 is_allocated = 0;
+struct heap_block *heap_head = NULL;
+uint64 cur_mapping = USER_FREE_ADDRESS_START;
 
 /* --- utility functions for virtual address mapping --- */
 //
@@ -192,4 +197,69 @@ void user_vm_unmap(pagetable_t page_dir, uint64 va, uint64 size, int free) {
   free_page((void*)((*pte & mask) << 2));// 12 - 10 = 2
   *pte &= (~PTE_V); // PTE_V is the valid digit (*pte = 0 is also okay)
   // Does NOT need to unmap the original page mapping. Done automatically.
+}
+
+void init_heap(){
+  if(is_allocated == 0){
+    uint64 va_top = cur_mapping;
+    malloc_mapping(sizeof(heap_block));
+    pte_t *pte = page_walk(current->pagetable, USER_FREE_ADDRESS_START, 0);
+    heap_head = (heap_block*)PTE2PA(*pte);
+    heap_head->m_in_use = 0;
+    heap_head->m_startaddr = *pte + sizeof(heap_block); 
+    heap_head->m_size = 0;
+    heap_head->next = NULL;
+    is_allocated = 1;
+    return;
+  }
+  return;
+}
+
+uint64 user_better_malloc(uint64 n){
+  init_heap();
+  heap_block *cur = (heap_block*)heap_head;
+  while(1) {
+    if(cur->m_size >= n && cur->m_in_use == 0) {
+      cur->m_in_use = 1;
+      return cur->m_startaddr;
+    }
+    if(cur->next == NULL) break;
+    cur = cur->next;
+  }
+  uint64 heap_top = cur_mapping;
+  malloc_mapping(sizeof(heap_block) + n + 8);
+  pte_t *pte = page_walk(current->pagetable, heap_top, 0);
+  heap_block *cur_1 = (heap_block*)(PTE2PA(*pte) + (heap_top & 0xfff));
+  uint64 align = (uint64)cur_1 % 8;
+  cur_1 = (heap_block*)((uint64)cur_1 + 8 - align);
+
+  cur_1->m_in_use = 1;
+  cur_1->m_startaddr = heap_top + sizeof(heap_block);
+  cur_1->m_size = n;
+  cur_1->next = cur->next;
+
+  cur->next = cur_1;
+  return cur_1->m_startaddr;
+}
+
+void user_better_free(uint64 addr){
+  void *real_addr = (void*)(addr - sizeof(heap_block));
+  pte_t *pte = page_walk(current->pagetable, (uint64)(real_addr), 0);
+  heap_block *cur = (heap_block*)(PTE2PA(*pte) + ((uint64)real_addr & 0xfff));
+  uint64 align = (uint64)cur % 8;
+  cur = (heap_block*)((uint64)cur + 8 - align);
+  cur->m_in_use = 0;
+}
+
+void malloc_mapping(uint64 n){
+  uint64 tmp = ROUNDUP(cur_mapping, PGSIZE);
+  char *new_mem;
+  for(uint64 i=tmp; i < cur_mapping+n; i += PGSIZE)
+  {
+    new_mem = (char *)alloc_page();
+    memset(new_mem, 0, (size_t)PGSIZE);
+    map_pages(current->pagetable, tmp, PGSIZE, (uint64)new_mem, prot_to_type(PROT_READ | PROT_WRITE,1) );
+  }
+  cur_mapping += n;
+  return;
 }

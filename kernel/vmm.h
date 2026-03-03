@@ -3,6 +3,13 @@
 
 #include "riscv.h"
 
+typedef struct heap_block{
+  uint64 m_in_use;
+  uint64 m_startaddr;
+  uint64 m_size;
+  struct heap_block *next;
+}heap_block;
+
 /* --- utility functions for virtual address mapping --- */
 int map_pages(pagetable_t pagetable, uint64 va, uint64 size, uint64 pa, int perm);
 // permission codes.
@@ -30,5 +37,9 @@ void kern_vm_init(void);
 void *user_va_to_pa(pagetable_t page_dir, void *va);
 void user_vm_map(pagetable_t page_dir, uint64 va, uint64 size, uint64 pa, int perm);
 void user_vm_unmap(pagetable_t page_dir, uint64 va, uint64 size, int free);
+uint64 user_better_malloc(uint64 n);
+void user_better_free(uint64 addr);
+void init_heap();
+void malloc_mapping(uint64 n);
 
 #endif
