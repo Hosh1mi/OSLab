@@ -103,6 +103,17 @@ int free_process( process* proc );
 // fork a child from parent
 int do_fork(process* parent);
 
+typedef struct semaphore{
+  int val;
+  process *next;
+}sem;
+
+
+int sem_new (int val);
+void sem_P (int sid);
+void sem_V (int sid);
+void sem_push (int sid, process* proc);
+
 // current running process
 extern process* current;
 

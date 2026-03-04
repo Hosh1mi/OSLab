@@ -31,6 +31,8 @@ process procs[NPROC];
 
 // current points to the currently running user-mode application.
 process* current = NULL;
+sem s[32];
+int sem_cnt = 0;
 
 //
 // switch to a user-mode process
@@ -260,4 +262,45 @@ int do_fork( process* parent)
   insert_to_ready_queue( child );
 
   return child->pid;
+}
+
+int sem_new(int val){
+  int sid = ++sem_cnt;
+  s[sid].val = val;
+  s[sid].next = NULL;
+  return sid;
+}
+
+void sem_P(int sid){
+  s[sid].val--;
+  if(s[sid].val < 0){
+    sem_push(sid, current);
+    schedule();
+  }
+}
+
+void sem_V (int sid) {
+  s[sid].val ++;
+  if (s[sid].val <= 0) {
+    process* p = s[sid].next;
+    s[sid].next = p->queue_next;
+    insert_to_ready_queue(p);
+  }
+}
+
+void sem_push(int sid, process* proc){
+  if (s[sid].next == NULL) {
+    proc->status = BLOCKED;
+    proc->queue_next = NULL;
+    s[sid].next = proc;
+    return;
+  }
+
+  process* p = s[sid].next;
+  while (p->queue_next != NULL)
+    p = p->queue_next;
+  
+  proc->status = BLOCKED;
+  proc->queue_next = NULL;
+  p->queue_next = proc;
 }
