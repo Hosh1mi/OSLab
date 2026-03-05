@@ -15,7 +15,7 @@
 #include "sched.h"
 #include "proc_file.h"
 #include "elf.h"
-
+#include "vfs.h"
 #include "spike_interface/spike_utils.h"
 
 //
@@ -71,9 +71,7 @@ uint64 sys_user_allocate_page() {
 
     current->mapped_info[HEAP_SEGMENT].npages++;
   }
-  user_vm_map((pagetable_t)current->pagetable, va, PGSIZE, (uint64)pa,
-         prot_to_type(PROT_WRITE | PROT_READ, 1));
-
+  user_vm_map((pagetable_t)current->pagetable, va, PGSIZE, (uint64)pa, prot_to_type(PROT_WRITE | PROT_READ, 1));
   return va;
 }
 
@@ -114,8 +112,10 @@ ssize_t sys_user_yield() {
 // open file
 //
 ssize_t sys_user_open(char *pathva, int flags) {
+  char path[MAX_PATH_LEN + 1];
   char* pathpa = (char*)user_va_to_pa((pagetable_t)(current->pagetable), pathva);
-  return do_open(pathpa, flags);
+  relative_to_absolute(pathpa, path);
+  return do_open(path, flags);
 }
 
 //
@@ -184,8 +184,10 @@ ssize_t sys_user_close(int fd) {
 // lib call to opendir
 //
 ssize_t sys_user_opendir(char * pathva){
+  char path[MAX_PATH_LEN + 1];
   char * pathpa = (char*)user_va_to_pa((pagetable_t)(current->pagetable), pathva);
-  return do_opendir(pathpa);
+  relative_to_absolute(pathpa, path);
+  return do_opendir(path);
 }
 
 //
@@ -200,8 +202,10 @@ ssize_t sys_user_readdir(int fd, struct dir *vdir){
 // lib call to mkdir
 //
 ssize_t sys_user_mkdir(char * pathva){
+  char path[MAX_PATH_LEN + 1];
   char * pathpa = (char*)user_va_to_pa((pagetable_t)(current->pagetable), pathva);
-  return do_mkdir(pathpa);
+  relative_to_absolute(pathpa, path);
+  return do_mkdir(path);
 }
 
 //
@@ -238,6 +242,72 @@ ssize_t sys_user_exec (char *cmd, char *para) {
 
 ssize_t sys_user_wait (int pid) {
   return do_wait(pid);
+}
+
+//
+// lib call to read cwd
+//
+ssize_t sys_user_rcwd(char *pathva){
+  char *path = (char *)user_va_to_pa((pagetable_t)(current->pagetable), (void*)pathva);
+  return do_rcwd(path);
+}
+
+//
+// lib call to change cwd
+//
+ssize_t sys_user_ccwd(const char *pathva){
+  char path[MAX_PATH_LEN + 1];
+  char *rpath = (char *)user_va_to_pa((pagetable_t)(current->pagetable), (void*)pathva);
+  relative_to_absolute(rpath, path);
+  return do_ccwd(path);
+}
+
+void relative_to_absolute(char *relative_path, char *absolute_path){
+  char buf[MAX_PATH_LEN + 1];
+  const char *rp = relative_path;
+  char *ap = absolute_path;
+  if(strlen(relative_path) == 0){
+    return;
+  }
+  if(relative_path[0] == '/'){
+    strcpy(absolute_path, relative_path);
+    return;
+  }
+  // relative -> combine with cwd
+  strcpy(buf, current -> pfiles -> cwd -> name);
+  int len = strlen(buf);
+  if(buf[len - 1] != '/')
+    strcat(buf, "/");
+  strcat(buf, relative_path);
+
+  //Normalize using stack
+  char *stack[64];
+  int top = 0;
+  char tmp[MAX_PATH_LEN + 1];
+  strcpy(tmp, buf);
+
+  char *p = strtok(tmp, "/"); // params: string, delimiter
+  while(p){
+    if(strcmp(p, ".") == 0){} //ignore
+    else if(strcmp(p, "..") == 0){
+      if(top > 0) top--;
+    }else if(p[0] != '\0'){
+      stack[top++] = p;
+    }
+    p = strtok(NULL, "/");
+  }
+
+  char *op = absolute_path;
+  *op++ = '/';
+
+  for (int i = 0; i < top; i++) {
+    int n = strlen(stack[i]);
+    memcpy(op, stack[i], n);
+    op += n;
+    if (i != top-1) *op++ = '/';
+  }
+  *op = '\0';
+
 }
 
 //
@@ -294,6 +364,10 @@ long do_syscall(long a0, long a1, long a2, long a3, long a4, long a5, long a6, l
       return sys_user_wait(a1);
     case SYS_user_scan:
       return sys_user_scan((const char*)a1, a2);
+    case SYS_user_ccwd:
+      return sys_user_ccwd((const char *)a1);
+    case SYS_user_rcwd:
+      return sys_user_rcwd((char *)a1);
     default:
       panic("Unknown syscall %ld \n", a0);
   }

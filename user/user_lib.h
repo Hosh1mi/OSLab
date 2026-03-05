@@ -37,4 +37,6 @@ int unlink_u(const char *fn);
 int exec (const char* cmd, const char* para);
 int wait (int pid);
 
+int read_cwd(char *path);
+int change_cwd(const char* path);
 #endif

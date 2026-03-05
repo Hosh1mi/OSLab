@@ -221,3 +221,19 @@ int do_link(char *oldpath, char *newpath) {
 int do_unlink(char *path) {
   return vfs_unlink(path);
 }
+
+// read cwd
+int do_rcwd(char *path)
+{
+  struct dentry *current_cwd = current->pfiles->cwd;
+  strcpy(path, current_cwd->name);
+  return 0;
+}
+
+// change cwd
+int do_ccwd(const char *path)
+{
+  struct dentry *current_cwd = current->pfiles->cwd;
+  strcpy(current_cwd->name, path);
+  return 0;
+}
