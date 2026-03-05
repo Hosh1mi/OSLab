@@ -91,6 +91,7 @@ typedef struct process_t {
   // accounting. added @lab3_3
   int tick_count;
 
+  int wait_status;
   // file system. added @lab4_1
   proc_file_management *pfiles;
 }process;
@@ -109,5 +110,9 @@ int do_fork(process* parent);
 
 // current running process
 extern process* current;
+
+void process_clear(process* proc);
+
+int do_wait (int pid);
 
 #endif
