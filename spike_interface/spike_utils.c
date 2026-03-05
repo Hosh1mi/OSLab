@@ -8,6 +8,7 @@
 #include "spike_htif.h"
 #include "util/functions.h"
 #include "util/snprintf.h"
+
 #include "spike_utils.h"
 #include "spike_file.h"
 
@@ -78,7 +79,9 @@ void sprint(const char* s, ...) {
 
   va_end(vl);
 }
-
+void sscan(const char *s, ...){
+  spike_file_read(stdin, (char*)s, 256);
+}
 //===============    Spike-assisted termination, panic and assert    ===============
 void poweroff(uint16_t code) {
   assert(htif);
