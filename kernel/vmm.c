@@ -30,6 +30,17 @@ int map_pages(pagetable_t page_dir, uint64 va, uint64 size, uint64 pa, int perm)
   return 0;
 }
 
+void virtual_map_pages (pagetable_t page_dir, uint64 va, uint64 size, uint64 pa, int perm) {
+  uint64 first, last;
+  pte_t *pte;
+  for (first = ROUNDDOWN(va, PGSIZE), last = ROUNDDOWN(va + size - 1, PGSIZE);
+      first <= last; first += PGSIZE, pa += PGSIZE) {
+    if ((pte = page_walk(page_dir, first, 1)) == 0) return;
+    *pte = PA2PTE(pa) | perm | PTE_V | PTE_RSW_0;
+  }
+}
+
+
 //
 // convert permission code to permission types of PTE
 //
