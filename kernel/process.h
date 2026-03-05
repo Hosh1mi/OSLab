@@ -107,6 +107,7 @@ int free_process( process* proc );
 // fork a child from parent
 int do_fork(process* parent);
 
+void process_clear(process* proc);
 // current running process
 extern process* current;
 
