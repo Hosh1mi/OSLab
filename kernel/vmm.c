@@ -159,7 +159,10 @@ void *user_va_to_pa(pagetable_t page_dir, void *va) {
   // (va & (1<<PGSHIFT -1)) means computing the offset of "va" inside its page.
   // Also, it is possible that "va" is not mapped at all. in such case, we can find
   // invalid PTE, and should return NULL.
-  panic( "You have to implement user_va_to_pa (convert user va to pa) to print messages in lab2_1.\n" );
+  // panic( "You have to implement user_va_to_pa (convert user va to pa) to print messages in lab2_1.\n" );
+  uint64 va_int = (uint64)va;
+  uint64 page_offset = va_int & ((1 << PGSHIFT) - 1);
+  return (void*)(lookup_pa(page_dir, va_int) + page_offset);
 
 }
 
@@ -184,8 +187,11 @@ void user_vm_unmap(pagetable_t page_dir, uint64 va, uint64 size, int free) {
   // (use free_page() defined in pmm.c) the physical pages. lastly, invalidate the PTEs.
   // as naive_free reclaims only one page at a time, you only need to consider one page
   // to make user/app_naive_malloc to behave correctly.
-  panic( "You have to implement user_vm_unmap to free pages using naive_free in lab2_2.\n" );
-
+  // panic( "You have to implement user_vm_unmap to free pages using naive_free in lab2_2.\n" );
+  uint64 mask = (uint64)(-1) - 0x3ff, *pte = page_walk(page_dir, va, 0);
+  free_page((void*)((*pte & mask) << 2));// 12 - 10 = 2
+  *pte &= (~PTE_V); // PTE_V is the valid digit (*pte = 0 is also okay)
+  // Does NOT need to unmap the original page mapping. Done automatically.
 }
 
 //
